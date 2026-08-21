@@ -1,0 +1,4 @@
+{
+  "name": "@billing/ui",
+  "main": "dist/index.js"
+}

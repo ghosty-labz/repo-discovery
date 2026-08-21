@@ -1,0 +1,7 @@
+{
+  "name": "@billing/portal",
+  "scripts": {
+    "build": "next build",
+    "start": "next start"
+  }
+}

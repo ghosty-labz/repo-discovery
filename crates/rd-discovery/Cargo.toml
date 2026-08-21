@@ -1,0 +1,13 @@
+[package]
+name = "rd-discovery"
+description = "Project discovery and Repository ID derivation from a local working copy."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rd-model.workspace = true
+quick-xml.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+walkdir.workspace = true

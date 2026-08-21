@@ -1,0 +1,20 @@
+[package]
+name = "rd-cli"
+description = "The repo-discovery command line."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rd"
+path = "src/main.rs"
+
+[dependencies]
+rd-model.workspace = true
+rd-discovery.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+time.workspace = true
+
+[dev-dependencies]
+jsonschema.workspace = true

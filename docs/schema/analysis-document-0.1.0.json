@@ -1,0 +1,1026 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AnalysisDocument",
+  "description": "Everything one run found about one repository.\n\nOne document type covers both depths (ADR-0005). A `survey` is not a stub of a `full`\nanalysis: it is complete and self-describing, and a `full` run of the same repository cleanly\nsupersedes it.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "The Analysis Document schema version this document was written against.",
+      "type": "string"
+    },
+    "depth": {
+      "$ref": "#/$defs/Depth"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "repository": {
+      "$ref": "#/$defs/RepositoryId"
+    },
+    "generated_at": {
+      "description": "RFC 3339, UTC.",
+      "type": "string"
+    },
+    "tool": {
+      "$ref": "#/$defs/Tool"
+    },
+    "profile": {
+      "description": "What the repository appears to be. Populated by `survey` from marker files (M2).",
+      "$ref": "#/$defs/Scan_for_RepositoryProfile"
+    },
+    "projects": {
+      "$ref": "#/$defs/Scan_for_Array_of_Project"
+    },
+    "diagnostics": {
+      "description": "Everything that went wrong without failing the run. Empty means nothing did.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "depth",
+    "source",
+    "repository",
+    "generated_at",
+    "tool",
+    "profile",
+    "projects",
+    "diagnostics"
+  ],
+  "$defs": {
+    "Depth": {
+      "description": "How thoroughly the repository was examined.",
+      "oneOf": [
+        {
+          "description": "Marker files and manifests only; nothing parsed.",
+          "type": "string",
+          "const": "survey"
+        },
+        {
+          "description": "A working copy, parsed by Frontends and read by Detectors.",
+          "type": "string",
+          "const": "full"
+        }
+      ]
+    },
+    "Source": {
+      "description": "Where the bytes came from. A survey run against a local path is still a survey, but a reader\ndeserves to know it never touched the source system.",
+      "type": "string",
+      "enum": [
+        "local_working_copy",
+        "azure_dev_ops_api"
+      ]
+    },
+    "RepositoryId": {
+      "description": "The identity a repository keeps across every document about it.\n\nIdentity is never fabricated (ADR-0005 amendment): a repository with no usable remote gets a\nlocal-only ID that is *shaped differently* from a canonical one, so nothing downstream can\nmistake it for the real thing or silently aggregate over it.",
+      "oneOf": [
+        {
+          "description": "`{host}/{org}/{project}/{repo}`, from the source system or the git remote.",
+          "type": "object",
+          "properties": {
+            "value": {
+              "description": "The four segments joined, for use as a key.",
+              "type": "string"
+            },
+            "host": {
+              "type": "string"
+            },
+            "org": {
+              "type": "string"
+            },
+            "project": {
+              "description": "[`NO_PROJECT_SEGMENT`] where the host has no project level.",
+              "type": "string"
+            },
+            "repo": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "canonical"
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "host",
+            "org",
+            "project",
+            "repo"
+          ]
+        },
+        {
+          "description": "No usable remote. Deliberately not four segments.",
+          "type": "object",
+          "properties": {
+            "value": {
+              "description": "`local-only:{directory-name}`.",
+              "type": "string"
+            },
+            "path": {
+              "description": "The absolute path this document was produced from, which is all the identity there is.",
+              "type": "string"
+            },
+            "reason": {
+              "description": "Why no canonical ID was available, so a reader knows whether it is fixable.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "local_only"
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "path",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "Tool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "Scan_for_RepositoryProfile": {
+      "description": "The status of one finding category, and its contents when there are any.\n\nThis is ADR-0005 in a type: a category is never simply missing from a document. A `survey`\ndocument is complete rather than truncated because everything it did not look for says so.",
+      "oneOf": [
+        {
+          "description": "We looked. `value` is what was there — possibly nothing.",
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/RepositoryProfile"
+            },
+            "status": {
+              "type": "string",
+              "const": "scanned"
+            }
+          },
+          "required": [
+            "status",
+            "value"
+          ]
+        },
+        {
+          "description": "We did not look, so this document says nothing either way.",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "not_scanned"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        {
+          "description": "We tried and could not. Recorded here rather than failing the run (ADR-0005 amendment).",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "RepositoryProfile": {
+      "description": "The conclusion of a survey: what this repository appears to be, reached without cloning.\n\nBoth lists are sets with confidences rather than single labels — a real repository is several\narchetypes at once, and a monorepo is several stacks at once.",
+      "type": "object",
+      "properties": {
+        "stacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Claim_for_StackPresence"
+          }
+        },
+        "archetypes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Claim_for_Archetype"
+          }
+        }
+      },
+      "required": [
+        "stacks",
+        "archetypes"
+      ]
+    },
+    "Claim_for_StackPresence": {
+      "description": "A value the tool asserts, with the confidence and Evidence that entitle it to.\n\nUsed for claims that belong to something else — a Project's `deployable`, a Repository\nProfile's archetypes — where a full [`Finding`] with its own identity would be overwrought.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/StackPresence"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "evidence": {
+          "description": "Never empty. A claim with no evidence is exactly what this model exists to prevent.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      },
+      "required": [
+        "value",
+        "confidence",
+        "evidence"
+      ]
+    },
+    "StackPresence": {
+      "description": "A stack found in the repository, and which runtime generation it targets.",
+      "type": "object",
+      "properties": {
+        "stack": {
+          "$ref": "#/$defs/StackName"
+        },
+        "generation": {
+          "$ref": "#/$defs/RuntimeGeneration"
+        }
+      },
+      "required": [
+        "stack",
+        "generation"
+      ]
+    },
+    "StackName": {
+      "type": "string",
+      "enum": [
+        "dot_net",
+        "node"
+      ]
+    },
+    "RuntimeGeneration": {
+      "description": "The headline signal of a survey: which side of the .NET divide a repository sits on.",
+      "oneOf": [
+        {
+          "description": "`<TargetFrameworkVersion>`, `packages.config`, `Global.asax`.",
+          "type": "string",
+          "const": "dot_net_framework"
+        },
+        {
+          "description": "SDK-style: `<Project Sdk=\"Microsoft.NET.Sdk\">`.",
+          "type": "string",
+          "const": "dot_net_modern"
+        },
+        {
+          "description": "Not applicable to this stack, or not determinable from what was read.",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    },
+    "Confidence": {
+      "description": "How far the tool will go in asserting something.\n\nDeliberately ordinal rather than a number: a 0.0–1.0 field invites arithmetic, and averaging\nconfidences is the first step towards the composite score ADR-0006 refuses.",
+      "oneOf": [
+        {
+          "description": "The manifest says so outright: `<OutputType>Exe</OutputType>`.",
+          "type": "string",
+          "const": "certain"
+        },
+        {
+          "description": "A convention the framework enforces in practice.",
+          "type": "string",
+          "const": "high"
+        },
+        {
+          "description": "A convention that is usually followed.",
+          "type": "string",
+          "const": "medium"
+        },
+        {
+          "description": "A guess worth recording and not worth acting on alone.",
+          "type": "string",
+          "const": "low"
+        }
+      ]
+    },
+    "Evidence": {
+      "description": "The specific, checkable basis for a claim: the file, where in it, and the rule that fired.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "Repository-relative, forward-slashed, so evidence is quotable without the local path.",
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/Location"
+        },
+        "rule": {
+          "description": "Stable identifier of the rule that fired, e.g. `dotnet.sdk-web`. Names a rule, not a\nsentence, so a consumer can filter on it and a maintainer can find it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "location",
+        "rule"
+      ]
+    },
+    "Location": {
+      "description": "Where in a file the evidence sits.\n\n`File` is a real answer, not a missing one: marker-file rules are evidenced by the file's\nexistence, and a line number there would be invented.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "string",
+              "const": "file"
+            }
+          },
+          "required": [
+            "at"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "line": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "at": {
+              "type": "string",
+              "const": "line"
+            }
+          },
+          "required": [
+            "at",
+            "line"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "start_line": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "start_column": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "end_line": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "end_column": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "at": {
+              "type": "string",
+              "const": "span"
+            }
+          },
+          "required": [
+            "at",
+            "start_line",
+            "start_column",
+            "end_line",
+            "end_column"
+          ]
+        }
+      ]
+    },
+    "Claim_for_Archetype": {
+      "description": "A value the tool asserts, with the confidence and Evidence that entitle it to.\n\nUsed for claims that belong to something else — a Project's `deployable`, a Repository\nProfile's archetypes — where a full [`Finding`] with its own identity would be overwrought.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/Archetype"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "evidence": {
+          "description": "Never empty. A claim with no evidence is exactly what this model exists to prevent.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      },
+      "required": [
+        "value",
+        "confidence",
+        "evidence"
+      ]
+    },
+    "Archetype": {
+      "description": "What a repository is *for*.",
+      "type": "string",
+      "enum": [
+        "web_api",
+        "worker",
+        "frontend_app",
+        "library",
+        "monolith",
+        "infrastructure"
+      ]
+    },
+    "Scan_for_Array_of_Project": {
+      "description": "The status of one finding category, and its contents when there are any.\n\nThis is ADR-0005 in a type: a category is never simply missing from a document. A `survey`\ndocument is complete rather than truncated because everything it did not look for says so.",
+      "oneOf": [
+        {
+          "description": "We looked. `value` is what was there — possibly nothing.",
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Project"
+              }
+            },
+            "status": {
+              "type": "string",
+              "const": "scanned"
+            }
+          },
+          "required": [
+            "status",
+            "value"
+          ]
+        },
+        {
+          "description": "We did not look, so this document says nothing either way.",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "not_scanned"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        {
+          "description": "We tried and could not. Recorded here rather than failing the run (ADR-0005 amendment).",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "Project": {
+      "description": "A unit declared by a build manifest, and the level everything is attributed to (ADR-0007).\n\nRepository-level numbers are sums over Projects. Nothing hangs off the repository directly,\nbecause \"213 Entry Points\" across a forty-project solution cannot say which deployable owns\nthem, and migration is planned per deployable.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "`{repository}/{project}` — the prefix every Finding id in this Project extends.",
+          "type": "string"
+        },
+        "key": {
+          "description": "The Project's identity within its repository: the repository-relative manifest path.",
+          "type": "string"
+        },
+        "name": {
+          "description": "What to call it in a report: the `.csproj` file stem, or `package.json`'s `name`.",
+          "type": "string"
+        },
+        "manifest": {
+          "$ref": "#/$defs/Manifest"
+        },
+        "manifest_path": {
+          "description": "Repository-relative, forward-slashed path of the manifest.",
+          "type": "string"
+        },
+        "root_path": {
+          "description": "Repository-relative, forward-slashed directory the manifest sits in. `\"\"` at the root.",
+          "type": "string"
+        },
+        "deployable": {
+          "description": "Whether this Project is a thing that gets deployed, as opposed to a library that gets\nreferenced. The deployable is the unit that gets migrated (ADR-0007), so this drives\nplanning more than any other single field — hence a Claim rather than a bare bool, and a\nScan around it so that an unreadable manifest reads as `failed` rather than as \"library\".",
+          "$ref": "#/$defs/Scan_for_Claim_for_boolean"
+        },
+        "entry_points": {
+          "$ref": "#/$defs/Scan_for_Array_of_Finding"
+        },
+        "resources": {
+          "$ref": "#/$defs/Scan_for_Array_of_Finding"
+        },
+        "package_dependencies": {
+          "$ref": "#/$defs/Scan_for_Array_of_Finding"
+        },
+        "code_size": {
+          "$ref": "#/$defs/Scan_for_CodeSize"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "name",
+        "manifest",
+        "manifest_path",
+        "root_path",
+        "deployable",
+        "entry_points",
+        "resources",
+        "package_dependencies",
+        "code_size"
+      ]
+    },
+    "Manifest": {
+      "description": "The kind of build manifest that declared a Project.",
+      "oneOf": [
+        {
+          "description": "A `.csproj`, SDK-style or legacy.",
+          "type": "string",
+          "const": "csproj"
+        },
+        {
+          "description": "A `package.json`, application or workspace member or workspace root.",
+          "type": "string",
+          "const": "package_json"
+        }
+      ]
+    },
+    "Scan_for_Claim_for_boolean": {
+      "description": "The status of one finding category, and its contents when there are any.\n\nThis is ADR-0005 in a type: a category is never simply missing from a document. A `survey`\ndocument is complete rather than truncated because everything it did not look for says so.",
+      "oneOf": [
+        {
+          "description": "We looked. `value` is what was there — possibly nothing.",
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/Claim_for_boolean"
+            },
+            "status": {
+              "type": "string",
+              "const": "scanned"
+            }
+          },
+          "required": [
+            "status",
+            "value"
+          ]
+        },
+        {
+          "description": "We did not look, so this document says nothing either way.",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "not_scanned"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        {
+          "description": "We tried and could not. Recorded here rather than failing the run (ADR-0005 amendment).",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "Claim_for_boolean": {
+      "description": "A value the tool asserts, with the confidence and Evidence that entitle it to.\n\nUsed for claims that belong to something else — a Project's `deployable`, a Repository\nProfile's archetypes — where a full [`Finding`] with its own identity would be overwrought.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "boolean"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "evidence": {
+          "description": "Never empty. A claim with no evidence is exactly what this model exists to prevent.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      },
+      "required": [
+        "value",
+        "confidence",
+        "evidence"
+      ]
+    },
+    "Scan_for_Array_of_Finding": {
+      "description": "The status of one finding category, and its contents when there are any.\n\nThis is ADR-0005 in a type: a category is never simply missing from a document. A `survey`\ndocument is complete rather than truncated because everything it did not look for says so.",
+      "oneOf": [
+        {
+          "description": "We looked. `value` is what was there — possibly nothing.",
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Finding"
+              }
+            },
+            "status": {
+              "type": "string",
+              "const": "scanned"
+            }
+          },
+          "required": [
+            "status",
+            "value"
+          ]
+        },
+        {
+          "description": "We did not look, so this document says nothing either way.",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "not_scanned"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        {
+          "description": "We tried and could not. Recorded here rather than failing the run (ADR-0005 amendment).",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "Finding": {
+      "description": "A single claim about the codebase, owned by exactly one Project (ADR-0007).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "`{repository}/{project}/{finding-kind}/{key}` — stable across runs, so two documents about\nthe same repository can be diffed.",
+          "type": "string"
+        },
+        "key": {
+          "description": "The identity of this finding within its kind and Project: a route template, a package name.",
+          "type": "string"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "evidence": {
+          "description": "Never empty (glossary, *Finding*).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "detail": {
+          "$ref": "#/$defs/FindingDetail"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "confidence",
+        "evidence",
+        "detail"
+      ]
+    },
+    "FindingDetail": {
+      "description": "The kind of a Finding, and everything that kind carries.",
+      "oneOf": [
+        {
+          "description": "An externally-triggerable unit of work.",
+          "type": "object",
+          "properties": {
+            "entry_point": {
+              "$ref": "#/$defs/EntryPointKind"
+            },
+            "name": {
+              "description": "Human-facing name of the unit: `GET /orders/{id}`, `OrderPlacedHandler`.",
+              "type": "string"
+            },
+            "framework": {
+              "description": "The framework whose conventions the Detector matched, e.g. `aspnet.mvc`, `express`.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "entry_point"
+            }
+          },
+          "required": [
+            "kind",
+            "entry_point",
+            "name",
+            "framework"
+          ]
+        },
+        {
+          "description": "An external system the code talks to.",
+          "type": "object",
+          "properties": {
+            "resource": {
+              "$ref": "#/$defs/ResourceKind"
+            },
+            "target": {
+              "description": "What the code names it — a connection string name, a base address, a queue name.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "resource"
+            }
+          },
+          "required": [
+            "kind",
+            "resource",
+            "target"
+          ]
+        },
+        {
+          "description": "A third-party library the code compiles or installs against.",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version_constraint": {
+              "description": "As written in the manifest, not resolved: `^4.18.2`, `[6.0.0, 7.0.0)`.",
+              "type": "string"
+            },
+            "scope": {
+              "$ref": "#/$defs/DependencyScope"
+            },
+            "kind": {
+              "type": "string",
+              "const": "package_dependency"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "version_constraint",
+            "scope"
+          ]
+        }
+      ]
+    },
+    "EntryPointKind": {
+      "type": "string",
+      "enum": [
+        "http_route",
+        "message_handler",
+        "scheduled_job",
+        "grpc_method",
+        "cli_command"
+      ]
+    },
+    "ResourceKind": {
+      "type": "string",
+      "enum": [
+        "database",
+        "message_broker",
+        "cache",
+        "blob_store",
+        "http_api"
+      ]
+    },
+    "DependencyScope": {
+      "type": "string",
+      "enum": [
+        "runtime",
+        "development"
+      ]
+    },
+    "Scan_for_CodeSize": {
+      "description": "The status of one finding category, and its contents when there are any.\n\nThis is ADR-0005 in a type: a category is never simply missing from a document. A `survey`\ndocument is complete rather than truncated because everything it did not look for says so.",
+      "oneOf": [
+        {
+          "description": "We looked. `value` is what was there — possibly nothing.",
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/CodeSize"
+            },
+            "status": {
+              "type": "string",
+              "const": "scanned"
+            }
+          },
+          "required": [
+            "status",
+            "value"
+          ]
+        },
+        {
+          "description": "We did not look, so this document says nothing either way.",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "not_scanned"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        {
+          "description": "We tried and could not. Recorded here rather than failing the run (ADR-0005 amendment).",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "CodeSize": {
+      "description": "Code size, never reduced to one number (ADR-0008).\n\n`total` is `source` + `generated` + `migrations`; all four are reported so a consumer can see\nthe split that a single \"lines of code\" figure would hide. Measured by the host, because it\nmust cover the SQL, XML and config files no Frontend parses.",
+      "type": "object",
+      "properties": {
+        "total": {
+          "$ref": "#/$defs/LineCount"
+        },
+        "source": {
+          "$ref": "#/$defs/LineCount"
+        },
+        "generated": {
+          "$ref": "#/$defs/LineCount"
+        },
+        "migrations": {
+          "description": "EF migrations: genuinely generated, so counting them as source overstates the work — but\nthe best surviving evidence of a schema, so discarding them destroys signal.",
+          "$ref": "#/$defs/LineCount"
+        }
+      },
+      "required": [
+        "total",
+        "source",
+        "generated",
+        "migrations"
+      ]
+    },
+    "LineCount": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "comment": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "blank": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "code",
+        "comment",
+        "blank"
+      ]
+    },
+    "Diagnostic": {
+      "description": "Something that went wrong, recorded in the document rather than thrown.\n\nSource-level problems never fail a run (ADR-0005 amendment): the process still exits zero and\nthe caller learns what happened from here and from the category statuses.",
+      "type": "object",
+      "properties": {
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "subject": {
+          "$ref": "#/$defs/DiagnosticSubject"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "severity",
+        "subject",
+        "message"
+      ]
+    },
+    "Severity": {
+      "oneOf": [
+        {
+          "description": "Something was skipped or degraded; the document is still usable for it.",
+          "type": "string",
+          "const": "warning"
+        },
+        {
+          "description": "Something the document was supposed to contain is missing or wrong.",
+          "type": "string",
+          "const": "error"
+        }
+      ]
+    },
+    "DiagnosticSubject": {
+      "description": "What a diagnostic is about, so a caller can attribute it without parsing the message.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "about": {
+              "type": "string",
+              "const": "repository"
+            }
+          },
+          "required": [
+            "about"
+          ]
+        },
+        {
+          "description": "Repository-relative, forward-slashed.",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "about": {
+              "type": "string",
+              "const": "file"
+            }
+          },
+          "required": [
+            "about",
+            "path"
+          ]
+        }
+      ]
+    }
+  }
+}

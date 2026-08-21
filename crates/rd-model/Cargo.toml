@@ -1,0 +1,11 @@
+[package]
+name = "rd-model"
+description = "The Analysis Document: the versioned shape everything repo-discovery produces."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
