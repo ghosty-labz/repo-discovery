@@ -11,3 +11,10 @@ paths that drift: the report gains a number the export lacks, and the two disagr
 
 The consequence we accept: the document schema becomes the tool's hardest compatibility contract,
 harder than the CLI surface. Changing it breaks consumers we cannot see.
+
+## Amendment: the Assessment is a second contract
+
+Verdicts live in a separate versioned document, the Assessment (ADR-0009), which references an
+Analysis Document and never feeds back into it. It has its own published schema and the same
+compatibility weight. The rule above still holds for both: a report renders what the two documents
+contain and computes nothing of its own.

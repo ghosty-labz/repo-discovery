@@ -34,3 +34,15 @@ canonical one.
 
 This is the same rule as the status markers, applied to identity: a fabricated ID silently corrupts
 any aggregate it enters, and nothing downstream can detect that it happened.
+
+## Amendment: the same rule for Checks and for platform settings
+
+In an Assessment (ADR-0009), each Check carries the same kind of status as a finding category:
+`checked`, `not_checked` or `failed`. A Check whose inputs were not scanned is `not_checked`. It
+never gives `not_applicable` and never silently passes. "We did not judge this" and "this passed"
+are never the same JSON.
+
+Platform settings read through the Source System become a status-marked category of the Analysis
+Document like any other. Evidence has two kinds: a `file` (path and location) or a
+`platform_setting` (Source System, setting path, observed value), and each kind carries the rule
+that fired.

@@ -74,22 +74,41 @@ that produced it. A Finding is never asserted bare.
 _Avoid_: result, detection, hit, match
 
 **Evidence**:
-The specific, checkable basis for a Finding — the file, the location within it, and the rule that
-fired.
+The specific, checkable basis for a Finding — the rule that fired and what it fired on: either a
+file and the location within it, or a platform setting read from the Source System and the value
+observed.
 _Avoid_: source, proof, provenance
 
 ### What we judge
 
 **Check**:
-A rule that judges a repository — its files, its platform settings, or Findings already made about
-it — and returns a Verdict. Inventory states what is there; a Check states whether that is
-acceptable. Checks stand alone and are never combined into a score.
+A rule that judges a repository and returns Verdicts. A Check reads only the Analysis Document —
+never the Source System or the working copy — so anything it judges must first be inventoried. It
+names the parts of the document it needs, and is identified by a namespaced ID and a version that
+changes whenever the meaning of its judgement does. Inventory states what is there; a Check states
+whether that is acceptable. Checks carry no severity and are never combined into a score.
 _Avoid_: rule, policy, test, lint, audit item
 
 **Verdict**:
 The outcome of one Check against one repository or Project: `pass`, `fail`, or `not_applicable`,
-always with the Evidence that decided it.
+always citing the facts in the Analysis Document that decided it, and no more certain than the
+least certain of them. A Verdict holds no Evidence of its own; it reaches Evidence through the facts
+it cites. `not_applicable` means the Check looked and the rule does
+not apply here; a Check that could not look — because what it needs was not scanned — gives no
+Verdict at all and is recorded as not checked.
 _Avoid_: result, status, score, grade
+
+**Audit Profile**:
+The user's choice of which Checks to run and how severe a failure of each one is. Severity lives
+here and only here, so it is visibly the user's opinion rather than the tool's claim.
+_Avoid_: policy, ruleset, config, baseline
+
+**Assessment**:
+The result of applying one Audit Profile to one Analysis Document — every selected Check's Verdicts,
+or the reason it could not give any. A separate document from the Analysis Document, which it
+references and never alters: the same inventory can be assessed again under a new Profile or newer
+Checks without being re-collected.
+_Avoid_: audit report, scorecard, results, compliance report
 
 ### What does the finding
 
