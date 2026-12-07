@@ -39,6 +39,17 @@ What a repository is *for* — `web_api`, `worker`, `frontend_app`, `library`, `
 are several of these at once.
 _Avoid_: type, category, kind, role
 
+**Depth**:
+How far one audit of a repository went — `survey` (read through the Source System's API: marker
+files and platform settings, never cloned) or `full` (a working copy, parsed). Users may say
+*light audit* and *deep audit*; the model says `survey` and `full`.
+_Avoid_: mode, level, tier
+
+**Source System**:
+Where repositories live and are listed from — GitHub or Azure DevOps. Supplies the host part of a
+Repository ID and the platform settings a survey can read.
+_Avoid_: provider, host, remote, forge
+
 ### What we find
 
 **Entry Point**:
@@ -66,6 +77,19 @@ _Avoid_: result, detection, hit, match
 The specific, checkable basis for a Finding — the file, the location within it, and the rule that
 fired.
 _Avoid_: source, proof, provenance
+
+### What we judge
+
+**Check**:
+A rule that judges a repository — its files, its platform settings, or Findings already made about
+it — and returns a Verdict. Inventory states what is there; a Check states whether that is
+acceptable. Checks stand alone and are never combined into a score.
+_Avoid_: rule, policy, test, lint, audit item
+
+**Verdict**:
+The outcome of one Check against one repository or Project: `pass`, `fail`, or `not_applicable`,
+always with the Evidence that decided it.
+_Avoid_: result, status, score, grade
 
 ### What does the finding
 
